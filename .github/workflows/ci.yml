@@ -5,8 +5,9 @@
 # is red on arrival gets ignored and then merged past, which is worse than having no
 # check - so this file contains only steps that were seen to pass.
 #
-# This library has no Render service: apps install a tagged commit's committed dist,
-# so a green run on main is what makes that commit safe to tag.
+# This library has no Render service: apps install it by git URL at a tag or commit.
+# A green run on main is a precondition for tagging a commit; the release preflight
+# in the README is the gate.
 name: CI
 
 on:
