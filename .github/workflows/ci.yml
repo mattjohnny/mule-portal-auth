@@ -1,10 +1,12 @@
 # Continuous integration for mule-portal-auth.
 #
-# Every step here was run locally against this repo before being added. A check that
+# Every `run:` step here was run locally against this repo before being added; action
+# steps (checkout, setup-node, upload-artifact) are proven by CI itself. A check that
 # is red on arrival gets ignored and then merged past, which is worse than having no
 # check - so this file contains only steps that were seen to pass.
 #
-# Render deploys on push to main, so a green run here is what makes that deploy safe.
+# This library has no Render service: apps install a tagged commit's committed dist,
+# so a green run on main is what makes that commit safe to tag.
 name: CI
 
 on:
@@ -27,9 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -59,9 +61,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -71,3 +73,30 @@ jobs:
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  # Supply chain (mule-fleet-docs jobs.md item 58): every action pinned to a full commit SHA,
+  # and a CycloneDX bill of materials of the whole locked dependency tree kept with every run.
+  supply-chain:
+    name: Supply chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Every action pinned to a full commit SHA
+        run: node .github/scripts/check-action-pins.mjs
+      - name: Bill of materials (CycloneDX, whole locked tree)
+        run: |
+          npm sbom --package-lock-only --sbom-format cyclonedx --sbom-type library > "$RUNNER_TEMP/sbom.cdx.json"
+          jq -e '.bomFormat == "CycloneDX" and (.components | length) > 0' "$RUNNER_TEMP/sbom.cdx.json" > /dev/null
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom-${{ github.sha }}
+          path: ${{ runner.temp }}/sbom.cdx.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && 90 || 7 }}
