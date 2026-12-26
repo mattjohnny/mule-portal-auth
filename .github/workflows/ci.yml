@@ -38,7 +38,10 @@ jobs:
           cache: npm
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
+
+      - name: Rebuild better-sqlite3 native addon
+        run: npm rebuild better-sqlite3
 
       - name: Typecheck
         run: npm run typecheck
@@ -70,7 +73,7 @@ jobs:
           cache: npm
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
